@@ -444,12 +444,14 @@ card.style.borderBottom = "4px solid " + secondaryColour;
   img.style.display = "none";
 
   db.storage.from("dig-images")
-    .createSignedUrl(e.imagePath, 3600)
+    .download(e.imagePath)
     .then(({ data, error }) => {
-      if (!error && data) {
-        img.src = data.signedUrl;
-        img.style.display = "block";
-      }
+        if (!error && data) {
+            const imageUrl = URL.createObjectURL(data);
+            img.onload = () => URL.revokeObjectURL(imageUrl);
+            img.src = imageUrl;
+            img.style.display = "block";
+        }
     });
 
   card.appendChild(img);
@@ -548,12 +550,14 @@ dialog.style.borderBottom = "4px solid " + secondaryColour;
   img.style.display = "none";
 
   db.storage.from("dig-images")
-    .createSignedUrl(e.imagePath, 3600)
+    .download(e.imagePath)
     .then(({ data, error }) => {
-      if (!error && data) {
-        img.src = data.signedUrl;
-        img.style.display = "block";
-      }
+        if (!error && data) {
+            const imageUrl = URL.createObjectURL(data);
+            img.onload = () => URL.revokeObjectURL(imageUrl);
+            img.src = imageUrl;
+            img.style.display = "block";
+        }
     });
 
   content.appendChild(img);
