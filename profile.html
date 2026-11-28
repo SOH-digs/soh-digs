@@ -191,7 +191,7 @@ footer {
                    accept="image/jpeg,image/png,image/webp">
 
             <p class="small-text">
-                JPG, PNG or WEBP. Maximum 5 MB.
+                JPG, PNG or WEBP. Maximum 2 MB.
             </p>
 
         </div>
@@ -343,11 +343,11 @@ photoInput.addEventListener("change", function() {
         return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-        message.textContent = "Your picture must be smaller than 5 MB.";
-        this.value = "";
-        return;
-    }
+    if (file.size > 2 * 1024 * 1024) {
+    message.textContent = "Your picture must be 2 MB or smaller.";
+    this.value = "";
+    return;
+}
 
     selectedPhoto = file;
 
