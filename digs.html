@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Find a Dig | SOH Digs</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="advertising.css">
 <style>
 :root {
   --green:#174d40;
@@ -244,7 +245,11 @@ footer a { color:#f1cc7c; }
   <p>Discover metal detecting events across the UK.<br>
      Search by county, date or organiser.</p>
 </section>
-
+<section id="sohAdvertising"
+         class="soh-advertising"
+         aria-label="Advertisements"
+         hidden>
+</section>
 <main class="container">
   <div class="notice">
   <strong>Please note:</strong>
@@ -301,6 +306,8 @@ footer a { color:#f1cc7c; }
     </a>
   </p>
 </footer>
+
+<script src="advertising.js"></script>
 
 <script>
 // Demonstration events only.
@@ -749,6 +756,7 @@ async function updateAccountMenu() {
 }
 
 updateAccountMenu();
+loadAdvertisingBanners(db);
 
   
    loadDigs(); 
