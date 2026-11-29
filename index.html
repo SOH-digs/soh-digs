@@ -7,7 +7,7 @@
   <title>SOH Digs | Find Your Next Dig</title>
   
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+<link rel="stylesheet" href="advertising.css">
   <style>
     * { box-sizing: border-box; }
 
@@ -175,7 +175,11 @@
        explore upcoming events across the UK.</p>
     <a class="button" href="digs.html">Find a Dig</a>
   </section>
-
+<section id="sohAdvertising"
+         class="soh-advertising"
+         aria-label="Advertisements"
+         hidden>
+</section>
   <section class="features">
     <div class="feature" id="digs">
   <h2>Find a Detecting Group</h2>
@@ -204,6 +208,7 @@
     SOH Digs | Sometimes you find gold.
     Sometimes you find peace.
   </footer>
+<script src="advertising.js"></script>
 <script>
   const SUPABASE_URL = "https://vibhttgthmsxxsbgdbqk.supabase.co";
   const SUPABASE_KEY = "sb_publishable_9mD8kTnLgA7wONUzfVisJQ_SuRFsjPK";
@@ -272,6 +277,7 @@ async function updateAccountMenu() {
 }
 
 updateAccountMenu();
+loadAdvertisingBanners(db);
 
 </script>
 </body>
