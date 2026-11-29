@@ -1,0 +1,699 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Master Admin | SOH Digs</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f5f2;
+  color: #26332a;
+}
+
+header {
+  background: #233d2b;
+  color: white;
+  padding: 22px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+header p {
+  margin: 6px 0 0;
+  color: #d4dfd5;
+  font-size: 13px;
+}
+
+main {
+  max-width: 1200px;
+  margin: 35px auto;
+  padding: 0 20px;
+}
+
+.panel {
+  background: white;
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 3px 15px #0000000d;
+  margin-bottom: 20px;
+}
+
+.auth-panel {
+  max-width: 460px;
+  margin: 40px auto;
+}
+
+h2 { margin-top: 0; }
+
+label {
+  display: block;
+  margin: 15px 0 7px;
+  font-weight: bold;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #cdd5ce;
+  border-radius: 7px;
+  font-size: 16px;
+}
+
+button, .button {
+  display: inline-block;
+  border: none;
+  border-radius: 7px;
+  background: #315c3b;
+  color: white;
+  padding: 12px 20px;
+  cursor: pointer;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+button:hover { background: #24462d; }
+
+button:disabled {
+  background: #aeb8ae;
+  cursor: not-allowed;
+}
+
+.full {
+  width: 100%;
+  margin-top: 18px;
+}
+
+.secondary {
+  background: #526557;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.status {
+  padding: 14px;
+  border-radius: 8px;
+  background: #e8eee8;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  background: #fce8e8;
+  color: #a32121;
+}
+
+.success {
+  background: #e2f3e5;
+  color: #246232;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px;
+}
+
+.card {
+  background: white;
+  padding: 24px;
+  border-radius: 10px;
+  border-top: 4px solid #315c3b;
+  box-shadow: 0 2px 10px #0000000a;
+}
+
+.card h3 {
+  margin-top: 0;
+}
+
+.card p {
+  color: #657268;
+  line-height: 1.5;
+}
+
+.badge {
+  display: inline-block;
+  padding: 6px 10px;
+  background: #e2f3e5;
+  color: #246232;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+#qrCode {
+  text-align: center;
+  margin: 20px auto;
+}
+
+#qrCode img {
+  max-width: 100%;
+}
+
+#manualSecret {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  padding: 10px;
+  background: #f0f2ef;
+}
+
+footer {
+  text-align: center;
+  color: #718074;
+  font-size: 13px;
+  padding: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div>
+    <h1>SOH Digs</h1>
+    <p>MASTER ADMINISTRATION PORTAL</p>
+  </div>
+
+  <div>
+    <a href="index.html" class="button secondary">
+      View Website
+    </a>
+
+    <button id="logoutButton" class="hidden">
+      Log Out
+    </button>
+  </div>
+</header>
+
+<main>
+
+<div id="status" class="status">
+  Checking your session...
+</div>
+
+<section id="loginPanel" class="panel auth-panel hidden">
+
+  <h2>Administrator Login</h2>
+
+  <p>
+    Restricted access for authorised SOH Digs
+    platform administrators.
+  </p>
+
+  <form id="loginForm">
+
+    <label for="email">Email address</label>
+    <input id="email" type="email"
+      autocomplete="username" required>
+
+    <label for="password">Password</label>
+    <input id="password" type="password"
+      autocomplete="current-password" required>
+
+    <button class="full" type="submit">
+      Secure Login
+    </button>
+
+  </form>
+
+</section>
+
+<section id="mfaPanel" class="panel auth-panel hidden">
+
+  <h2>Two-Factor Authentication</h2>
+
+  <div id="setupPanel" class="hidden">
+
+    <p>
+      Scan the QR code using Google Authenticator,
+      Microsoft Authenticator or another compatible
+      authenticator app.
+    </p>
+
+    <div id="qrCode"></div>
+
+    <details>
+      <summary>Enter setup key manually</summary>
+      <p id="manualSecret"></p>
+    </details>
+
+  </div>
+
+  <p>
+    Enter the six-digit security code displayed
+    in your authenticator app.
+  </p>
+
+  <form id="mfaForm">
+
+    <label for="mfaCode">Security code</label>
+
+    <input id="mfaCode"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="6"
+      pattern="[0-9]{6}"
+      placeholder="000000"
+      required>
+
+    <button class="full" type="submit">
+      Verify Security Code
+    </button>
+
+  </form>
+
+</section>
+
+<section id="adminDashboard" class="hidden">
+
+  <div class="panel">
+
+    <span class="badge">
+      Two-factor authentication verified
+    </span>
+
+    <h2 style="margin-top:15px;">
+      Master Administrator Dashboard
+    </h2>
+
+    <p id="adminEmail"></p>
+
+    <p>
+      Welcome to the SOH Digs central
+      administration portal.
+    </p>
+
+  </div>
+
+  <div class="grid">
+
+    <div class="card">
+      <h3>Advertising Banners</h3>
+      <p>
+        Upload, schedule, activate and manage
+        website advertising banners.
+      </p>
+      <button disabled>Coming Next</button>
+    </div>
+
+    <div class="card">
+      <h3>Group Management</h3>
+      <p>
+        Review registered detecting groups,
+        approvals and group status.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+    <div class="card">
+      <h3>Member Management</h3>
+      <p>
+        Manage registered members and
+        platform access.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+    <div class="card">
+      <h3>Dig Management</h3>
+      <p>
+        Oversee dig listings and reported
+        event information.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+    <div class="card">
+      <h3>Subscriptions</h3>
+      <p>
+        Manage group subscriptions,
+        renewals and complimentary access.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+    <div class="card">
+      <h3>Platform Analytics</h3>
+      <p>
+        View platform activity, registrations
+        and performance.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+    <div class="card">
+      <h3>Support Tickets</h3>
+      <p>
+        Review support requests from
+        members and organisers.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+    <div class="card">
+      <h3>Security & Audit Logs</h3>
+      <p>
+        Monitor administrator activity
+        and platform security.
+      </p>
+      <button disabled>Coming Soon</button>
+    </div>
+
+  </div>
+
+</section>
+
+</main>
+
+<footer>
+  SOH Digs | Signals of Hope Detecting
+  <br>
+  Restricted Administration Portal
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+const SUPABASE_URL =
+  "https://vibhttgthmsxxsbgdbqk.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_9mD8kTnLgA7wONUzfVisJQ_SuRFsjPK";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const $ = id => document.getElementById(id);
+
+let currentFactorId = null;
+
+function show(id) {
+  $(id).classList.remove("hidden");
+}
+
+function hide(id) {
+  $(id).classList.add("hidden");
+}
+
+function setStatus(message, type = "") {
+  $("status").textContent = message;
+  $("status").className = "status " + type;
+  show("status");
+}
+
+function hidePanels() {
+  hide("loginPanel");
+  hide("mfaPanel");
+  hide("adminDashboard");
+  hide("setupPanel");
+  $("qrCode").replaceChildren();
+  $("manualSecret").textContent = "";
+  $("mfaCode").value = "";
+  currentFactorId = null;
+}
+
+async function checkAccess() {
+
+  hidePanels();
+
+  setStatus("Checking administrator access...");
+
+  const {
+    data: { user },
+    error: userError
+  } = await db.auth.getUser();
+
+  if (userError || !user) {
+
+    hide("logoutButton");
+    show("loginPanel");
+
+    setStatus(
+      "Please log in with your administrator account."
+    );
+
+    return;
+  }
+
+  show("logoutButton");
+
+  const { data: admin, error: adminError } =
+    await db
+      .from("platform_admins")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+  if (adminError) {
+    setStatus(
+      "Unable to verify administrator access.",
+      "error"
+    );
+    return;
+  }
+
+  if (!admin) {
+    setStatus(
+      "Access denied. This account is not a platform administrator.",
+      "error"
+    );
+    return;
+  }
+
+  const { data: assurance, error: assuranceError } =
+    await db.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (assuranceError) {
+    setStatus(
+      assuranceError.message,
+      "error"
+    );
+    return;
+  }
+
+  if (assurance.currentLevel === "aal2") {
+
+    $("adminEmail").textContent =
+      "Signed in as: " + user.email;
+
+    show("adminDashboard");
+
+    setStatus(
+      "Administrator identity and two-factor authentication verified.",
+      "success"
+    );
+
+    return;
+  }
+
+  await prepareMFA();
+}
+
+async function prepareMFA() {
+
+  const { data, error } =
+    await db.auth.mfa.listFactors();
+
+  if (error) {
+    setStatus(error.message, "error");
+    return;
+  }
+
+  const verifiedFactor = data.totp.find(
+    factor => factor.status === "verified"
+  );
+
+  if (verifiedFactor) {
+
+    currentFactorId = verifiedFactor.id;
+
+    show("mfaPanel");
+
+    setStatus(
+      "Enter your authenticator security code."
+    );
+
+    return;
+  }
+
+  const unfinishedFactors = data.all.filter(
+    factor =>
+      factor.factor_type === "totp" &&
+      factor.status === "unverified"
+  );
+
+  for (const factor of unfinishedFactors) {
+
+    const { error: removeError } =
+      await db.auth.mfa.unenroll({
+        factorId: factor.id
+      });
+
+    if (removeError) {
+      setStatus(removeError.message, "error");
+      return;
+    }
+  }
+
+  const { data: enrolment, error: enrolError } =
+    await db.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: "SOH Digs Admin",
+      issuer: "SOH Digs"
+    });
+
+  if (enrolError) {
+    setStatus(enrolError.message, "error");
+    return;
+  }
+
+  currentFactorId = enrolment.id;
+
+  const qrImage = document.createElement("img");
+
+  qrImage.src = enrolment.totp.qr_code;
+  qrImage.alt = "Authenticator setup QR code";
+  qrImage.width = 220;
+
+  $("qrCode").replaceChildren(qrImage);
+
+  $("manualSecret").textContent =
+    enrolment.totp.secret;
+
+  show("setupPanel");
+  show("mfaPanel");
+
+  setStatus(
+    "First-time setup: scan the QR code and enter your six-digit code."
+  );
+}
+
+$("loginForm").addEventListener(
+  "submit",
+  async event => {
+
+    event.preventDefault();
+
+    const button =
+      event.target.querySelector("button");
+
+    button.disabled = true;
+
+    setStatus("Signing in...");
+
+    try {
+
+      const { error } =
+        await db.auth.signInWithPassword({
+          email: $("email").value.trim(),
+          password: $("password").value
+        });
+
+      if (error) throw error;
+
+      $("password").value = "";
+
+      await checkAccess();
+
+    } catch (error) {
+
+      setStatus(error.message, "error");
+
+    } finally {
+
+      button.disabled = false;
+    }
+  }
+);
+
+$("mfaForm").addEventListener(
+  "submit",
+  async event => {
+
+    event.preventDefault();
+
+    const button =
+      event.target.querySelector("button");
+
+    button.disabled = true;
+
+    try {
+
+      if (!currentFactorId) {
+        throw new Error(
+          "No authentication factor available. Please log in again."
+        );
+      }
+
+      const { error } =
+        await db.auth.mfa.challengeAndVerify({
+          factorId: currentFactorId,
+          code: $("mfaCode").value.trim()
+        });
+
+      if (error) throw error;
+
+      $("mfaCode").value = "";
+      $("manualSecret").textContent = "";
+      $("qrCode").replaceChildren();
+
+      await checkAccess();
+
+    } catch (error) {
+
+      setStatus(error.message, "error");
+
+    } finally {
+
+      button.disabled = false;
+    }
+  }
+);
+
+$("logoutButton").addEventListener(
+  "click",
+  async () => {
+
+    hidePanels();
+
+    const { error } = await db.auth.signOut({
+      scope: "local"
+    });
+
+    if (error) {
+      setStatus(error.message, "error");
+      return;
+    }
+
+    window.location.reload();
+  }
+);
+
+checkAccess().catch(error => {
+  hidePanels();
+  setStatus(error.message, "error");
+});
+
+</script>
+
+</body>
+</html>
