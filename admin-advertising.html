@@ -123,8 +123,15 @@ button:disabled {
 <input id="image" type="file"
 accept="image/jpeg,image/png,image/webp">
 
-<p>Recommended dimensions: 1200 × 400 pixels.
-Maximum upload size: 2 MB.</p>
+<p style="font-size:13px; color:#68776e; line-height:1.6;">
+  <strong>Advertising Image Requirements</strong><br>
+  Recommended dimensions: 1200 × 400 pixels.<br>
+  Maximum width: 1200 pixels.<br>
+  Maximum height: 400 pixels.<br>
+  Maximum file size: 2 MB.<br>
+  Accepted formats: JPG, PNG and WebP.<br>
+  Smaller images and logos are accepted.
+</p>
 
 <img id="preview" alt="Banner preview" hidden>
 
@@ -306,27 +313,97 @@ function resetForm() {
 
 $("resetButton").onclick = resetForm;
 
-$("image").onchange = function() {
+
+async function validateBannerImage(file) {
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error(
+      "Please select a JPG, PNG or WebP image."
+    );
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error(
+      "The image exceeds the maximum file size of 2 MB."
+    );
+  }
+
+  const imageURL = URL.createObjectURL(file);
+
+  try {
+
+    const image = new Image();
+    image.src = imageURL;
+
+    await image.decode();
+
+    const width = image.naturalWidth;
+    const height = image.naturalHeight;
+
+    if (width > 1200 || height > 400) {
+      throw new Error(
+        `Image rejected: ${width} × ${height} pixels. ` +
+        "Maximum permitted dimensions are 1200 × 400 pixels. " +
+        "Please resize your image and try again."
+      );
+    }
+
+    return { width, height };
+
+  } finally {
+    URL.revokeObjectURL(imageURL);
+  }
+
+}
+
+$("image").onchange = async function() {
+
   clearPreview();
 
   const file = this.files[0];
+
   if (!file) return;
 
-  if (!["image/jpeg", "image/png", "image/webp"]
-      .includes(file.type) ||
-      file.size > 2 * 1024 * 1024) {
+  try {
 
-    message("Choose a JPG, PNG or WebP image under 2 MB.");
+    const dimensions = await validateBannerImage(file);
+
+    if (this.files[0] !== file) return;
+
+    previewObjectURL = URL.createObjectURL(file);
+
+    $("preview").src = previewObjectURL;
+    $("preview").hidden = false;
+
+    message(
+      `Image accepted: ${dimensions.width} × ` +
+      `${dimensions.height} pixels. Ready to save.`
+    );
+
+  } catch (error) {
+
+    if (this.files[0] !== file) return;
+
     this.value = "";
-    return;
+
+    clearPreview();
+
+    message(error.message);
+
+    alert(error.message);
+
   }
 
-  previewObjectURL = URL.createObjectURL(file);
-  $("preview").src = previewObjectURL;
-  $("preview").hidden = false;
 };
 
-async function uploadImage(file) {
+
+async function uploadImage(file) {await validateBannerImage(file);
 
   const extensions = {
     "image/jpeg": "jpg",
