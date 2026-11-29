@@ -247,7 +247,19 @@ footer {
     </a>
 
   </div>
+<div class="account-card" id="platformAdminCard"
+     style="display:none; border:2px solid #193b2b;">
 
+  <a class="account-row" href="admin.html">
+    <div class="account-icon">🛡️</div>
+    <div class="account-text">
+      <strong>Master Administrator Dashboard</strong>
+      <small>Manage the SOH Digs platform, advertising, groups and members</small>
+    </div>
+    <span class="arrow">›</span>
+  </a>
+
+</div>
   <button class="logout" id="logoutButton" disabled>
     Log Out
   </button>
@@ -329,7 +341,27 @@ document.getElementById("profileName").textContent =
     .select("role")
     .eq("user_id", user.id)
     .limit(1);
+const { data: platformAdmin, error: adminError } = await db
+  .from("platform_admins")
+  .select("user_id")
+  .eq("user_id", user.id)
+  .maybeSingle();
 
+if (!adminError && platformAdmin) {
+
+  document.getElementById("platformAdminCard").style.display =
+    "block";
+
+  document.getElementById("accountRole").textContent =
+    "Platform Administrator";
+
+  if (!roleError && organiser && organiser.length > 0) {
+    document.getElementById("organiserLink").style.display =
+      "flex";
+  }
+
+  return;
+}
   if (roleError) {
     document.getElementById("accountRole").textContent =
       "Unable to check account type";
