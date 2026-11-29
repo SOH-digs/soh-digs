@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -182,6 +181,11 @@ p {
   overflow-wrap: anywhere;
 }
 
+.badge-active { background: #dcefe2; color: #205b34; }
+.badge-suspended { background: #f8dddd; color: #a53232; }
+.badge-unapproved { background: #fff0cf; color: #805800; }
+.record .badge { margin-right: 8px; }
+
 .success-text { color: #205b34; }
 .error-text { color: #a53232; }
 
@@ -220,6 +224,11 @@ p {
   <div class="stat">
     Approved groups
     <strong id="approved">—</strong>
+  </div>
+
+  <div class="stat">
+    Suspended groups
+    <strong id="suspendedTotal">—</strong>
   </div>
 
   <div class="stat">
@@ -278,6 +287,12 @@ placeholder="Group name, county or contact email">
 
 </div>
 
+<label for="suspensionFilter">Suspension status</label>
+<select id="suspensionFilter">
+  <option value="all">All groups</option>
+  <option value="active">Not suspended</option>
+  <option value="suspended">Suspended</option>
+</select>
 <div id="groups"></div>
 
 </section>
@@ -328,6 +343,7 @@ let groups = [];
 let applications = [];
 let organisers = [];
 let digs = [];
+let suspensionHistory = [];
 
 let busy = false;
 let actionBusy = false;
@@ -443,6 +459,7 @@ function renderGroups() {
   const term = $('search').value.trim().toLowerCase();
   const approval = $('approval').value;
   const privacy = $('privacy').value;
+  const suspension = $('suspensionFilter').value;
 
   const filtered = groups.filter(g =>
 
@@ -458,6 +475,9 @@ function renderGroups() {
       (privacy === 'private'
         ? g.is_private === true
         : g.is_private === false))
+
+    && (suspension === 'all' ||
+      (suspension === 'suspended' ? g.is_suspended === true : g.is_suspended === false))
   );
 
   add(list, 'p', filtered.length + ' matching groups');
@@ -470,6 +490,8 @@ function renderGroups() {
     add(card, 'h3', g.name || 'Unnamed group');
 
     badge(card, g.is_approved ? 'approved' : 'unapproved');
+    badge(card, g.is_suspended ? 'suspended' : 'active');
+    if (!g.is_suspended && !g.is_approved) card.lastElementChild.textContent = 'Not suspended';
 
     field(card, 'Visibility',
       g.is_private === true ? 'Private' :
@@ -511,7 +533,74 @@ function renderGroups() {
     if (!members.length) {
       add(details, 'p', 'No organisers recorded.');
     }
+
+    buildSuspensionControls(card, g);
   }
+}
+
+function buildSuspensionControls(card, g) {
+  const box = add(card, 'div', '');
+  box.className = 'review-box';
+  const suspend = !g.is_suspended;
+  add(box, 'h4', 'Group suspension management');
+  add(box, 'p', suspend
+    ? 'Suspension hides this group and its digs from ordinary users and restricts group activity. Records are retained.'
+    : 'Reinstatement removes the suspension restrictions. Existing approval, privacy and dig settings still apply.');
+
+  const label = add(box, 'label', suspend ? 'Suspension reason (required)' : 'Reinstatement reason (required)');
+  const reason = document.createElement('textarea');
+  reason.id = 'suspension-reason-' + g.id;
+  label.htmlFor = reason.id;
+  reason.required = true;
+  box.appendChild(reason);
+  const button = makeButton(box, suspend ? 'Suspend Group' : 'Reinstate Group', suspend ? 'danger' : '');
+  const result = add(box, 'p', '');
+  result.setAttribute('role', 'status');
+
+  const history = add(box, 'details', '');
+  const entries = suspensionHistory.filter(h => h.group_id === g.id)
+    .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+  add(history, 'summary', 'Suspension history (' + entries.length + ')');
+  if (!entries.length) add(history, 'p', 'No suspension history recorded.');
+  for (const h of entries) {
+    const item = add(history, 'div', '');
+    item.className = 'record';
+    field(item, 'Action', h.action);
+    field(item, 'Date', date(h.created_at));
+    field(item, 'Reason', h.reason);
+    field(item, 'Administrator ID', h.performed_by);
+  }
+
+  button.onclick = async () => {
+    if (busy || actionBusy) return;
+    const text = reason.value.trim();
+    if (!text) {
+      result.textContent = 'Please enter a reason.';
+      result.className = 'error-text';
+      reason.focus();
+      return;
+    }
+    if (!window.confirm((suspend ? 'Suspend ' : 'Reinstate ') + g.name + '?\n\nReason: ' + text)) return;
+    setActionLock(true);
+    result.textContent = 'Processing...';
+    result.className = '';
+    try {
+      if (!(await verifyAdmin())) return;
+      const { error } = await db.rpc('admin_set_group_suspension', {
+        p_group_id: g.id,
+        p_is_suspended: suspend,
+        p_reason: text
+      });
+      if (error) throw error;
+      setActionLock(false);
+      await load((suspend ? 'Group suspended: ' : 'Group reinstated: ') + g.name);
+    } catch (e) {
+      result.textContent = 'Unable to change suspension: ' + e.message;
+      result.className = 'error-text';
+    } finally {
+      setActionLock(false);
+    }
+  };
 }
 
 function setActionLock(locked) {
@@ -520,6 +609,7 @@ function setActionLock(locked) {
 
   $('refresh').disabled = locked;
   $('appFilter').disabled = locked;
+  for (const id of ['search', 'approval', 'privacy', 'suspensionFilter']) $(id).disabled = locked;
 
   document.querySelectorAll('.review-box button')
     .forEach(button => {
@@ -872,12 +962,12 @@ async function load(successMessage = '') {
 
     message('Loading group records...');
 
-    [groups, applications, organisers, digs] =
+    [groups, applications, organisers, digs, suspensionHistory] =
       await Promise.all([
 
         readAll(
           'detecting_groups',
-          'id,name,description,home_county,contact_email,website_url,facebook_url,is_private,is_approved,created_at'
+          'id,name,description,home_county,contact_email,website_url,facebook_url,is_private,is_approved,is_suspended,created_at'
         ),
 
         readAll(
@@ -893,7 +983,8 @@ async function load(successMessage = '') {
             return data || [];
           }),
 
-        readAll('digs', 'id,group_id')
+        readAll('digs', 'id,group_id'),
+        readAll('group_suspension_history', 'id,group_id,action,reason,performed_by,created_at')
 
       ]);
 
@@ -903,6 +994,8 @@ async function load(successMessage = '') {
 
     $('approved').textContent =
       groups.filter(g => g.is_approved === true).length;
+
+    $('suspendedTotal').textContent = groups.filter(g => g.is_suspended === true).length;
 
     $('pending').textContent =
       applications.filter(a => a.status === 'pending').length;
@@ -941,6 +1034,7 @@ $('refresh').onclick = () => load();
 $('search').oninput = renderGroups;
 $('approval').onchange = renderGroups;
 $('privacy').onchange = renderGroups;
+$('suspensionFilter').onchange = renderGroups;
 
 $('appFilter').onchange = () => {
   if (!actionBusy) renderApplications();
@@ -956,6 +1050,7 @@ db.auth.onAuthStateChange((event) => {
     applications = [];
     organisers = [];
     digs = [];
+    suspensionHistory = [];
 
     $('groups').replaceChildren();
     $('applications').replaceChildren();
