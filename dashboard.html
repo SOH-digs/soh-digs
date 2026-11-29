@@ -317,7 +317,18 @@ accept="image/jpeg,image/png,image/webp"><br><br>
   <div id="myDigsList"></div>
 </div>
 
-    
+    <div id="groupBillingSection" hidden>
+    <h2>Subscription & Billing</h2>
+
+    <p>
+        Manage your group subscription, renewal dates,
+        payment details and invoices.
+    </p>
+
+    <a href="group-billing.html" class="button">
+        Manage Subscription & Billing
+    </a>
+</div>
   <div id="manageReviewsSection">
   <h2>Manage Group Reviews</h2>
 
@@ -1442,7 +1453,8 @@ loadGroupReviews();
 
     const groupIds =
       groups.map(item => item.group_id);
-
+document.getElementById("groupBillingSection").hidden =
+    !groupIds.length;
     if (!groupIds.length) {
       section.hidden = true;
       return;
