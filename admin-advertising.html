@@ -1,0 +1,685 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advertising Management | SOH Digs</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f2f5f3;
+  color: #20352a;
+}
+header {
+  background: #173d2b;
+  color: white;
+  padding: 24px;
+}
+header h1 { margin: 0 0 12px; }
+header a { color: white; }
+main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 24px;
+}
+.panel {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  border-top: 4px solid #285a40;
+  box-shadow: 0 3px 12px #0000000d;
+}
+label {
+  display: block;
+  font-weight: bold;
+  margin: 16px 0 6px;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccd5cf;
+  border-radius: 6px;
+  font-size: 15px;
+}
+input[type="checkbox"] {
+  width: auto;
+}
+button {
+  background: #285a40;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 12px 18px;
+  cursor: pointer;
+  margin: 8px 5px 0 0;
+}
+button:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+.secondary { background: #68776e; }
+.danger { background: #a53232; }
+.banner {
+  border: 1px solid #dce3de;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 18px;
+}
+.banner img, #preview {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: #f5f5f5;
+  border-radius: 8px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+#status {
+  padding: 14px;
+  background: white;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  white-space: pre-wrap;
+}
+[hidden] { display: none !important; }
+@media(max-width: 600px) {
+  .grid { grid-template-columns: 1fr; }
+  main { padding: 12px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>SOH Digs – Advertising Management</h1>
+  <a href="admin.html">← Master Administrator Dashboard</a>
+</header>
+
+<main>
+
+<div id="status">Checking administrator access...</div>
+
+<div id="adminContent" hidden>
+
+<section class="panel">
+
+<h2 id="formHeading">Create Advertising Banner</h2>
+
+<form id="bannerForm">
+
+<label for="title">Advertiser / Banner Title</label>
+<input id="title" required maxlength="150">
+
+<label for="image">Banner Image</label>
+<input id="image" type="file"
+accept="image/jpeg,image/png,image/webp">
+
+<p>Recommended dimensions: 1200 × 400 pixels.
+Maximum upload size: 2 MB.</p>
+
+<img id="preview" alt="Banner preview" hidden>
+
+<label for="link">Advertiser Website URL</label>
+<input id="link" type="url"
+placeholder="https://www.example.co.uk">
+
+<div class="grid">
+<div>
+<label for="start">Start Date and Time</label>
+<input id="start" type="datetime-local">
+</div>
+
+<div>
+<label for="end">Expiry Date and Time</label>
+<input id="end" type="datetime-local">
+</div>
+</div>
+
+<label for="order">Display Order</label>
+<input id="order" type="number"
+min="0" step="1" value="0" required>
+
+<label>
+<input id="active" type="checkbox">
+Activate banner
+</label>
+
+<button id="saveButton" type="submit">
+Save Banner
+</button>
+
+<button type="button" id="resetButton"
+class="secondary">Clear Form</button>
+
+</form>
+</section>
+
+<section class="panel">
+<h2>Existing Advertising Banners</h2>
+<div id="bannerList">Loading banners...</div>
+</section>
+
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+const SUPABASE_URL =
+"https://vibhttgthmsxxsbgdbqk.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_9mD8kTnLgA7wONUzfVisJQ_SuRFsjPK";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL, SUPABASE_KEY
+);
+
+const BUCKET = "advertising-banners";
+const $ = id => document.getElementById(id);
+
+let editing = null;
+let previewObjectURL = null;
+let busy = false;
+
+function message(text) {
+  $("status").textContent = text;
+}
+
+function setBusy(value) {
+  busy = value;
+  $("adminContent").inert = value;
+}
+
+function safeURL(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ||
+           url.protocol === "http:"
+      ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function verifyAdmin() {
+
+  const { data, error } = await db.auth.getUser();
+
+  if (error || !data.user) {
+    location.replace("login.html");
+    return false;
+  }
+
+  const { data: admin, error: adminError } =
+    await db.from("platform_admins")
+      .select("user_id")
+      .eq("user_id", data.user.id)
+      .maybeSingle();
+
+  if (adminError || !admin) {
+    message("Access denied. Platform administrators only.");
+    return false;
+  }
+
+  const { data: mfa, error: mfaError } =
+    await db.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (mfaError || mfa.currentLevel !== "aal2") {
+    location.replace("admin.html");
+    return false;
+  }
+
+  return true;
+}
+
+async function initialise() {
+  try {
+    if (!(await verifyAdmin())) return;
+
+    $("adminContent").hidden = false;
+    message("Administrator access verified.");
+
+    await loadBanners();
+  } catch (error) {
+    message(error.message);
+  }
+}
+
+function localDate(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+  const local = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60000
+  );
+
+  return local.toISOString().slice(0, 16);
+}
+
+function bannerStatus(banner) {
+  const now = Date.now();
+
+  if (!banner.active) return "Inactive";
+
+  if (banner.end_date &&
+      new Date(banner.end_date).getTime() <= now) {
+    return "Expired";
+  }
+
+  if (banner.start_date &&
+      new Date(banner.start_date).getTime() > now) {
+    return "Scheduled";
+  }
+
+  return "Live";
+}
+
+function clearPreview() {
+  if (previewObjectURL) {
+    URL.revokeObjectURL(previewObjectURL);
+    previewObjectURL = null;
+  }
+  $("preview").removeAttribute("src");
+  $("preview").hidden = true;
+}
+
+function resetForm() {
+  editing = null;
+  $("bannerForm").reset();
+  $("order").value = 0;
+  $("formHeading").textContent =
+    "Create Advertising Banner";
+  clearPreview();
+}
+
+$("resetButton").onclick = resetForm;
+
+$("image").onchange = function() {
+  clearPreview();
+
+  const file = this.files[0];
+  if (!file) return;
+
+  if (!["image/jpeg", "image/png", "image/webp"]
+      .includes(file.type) ||
+      file.size > 2 * 1024 * 1024) {
+
+    message("Choose a JPG, PNG or WebP image under 2 MB.");
+    this.value = "";
+    return;
+  }
+
+  previewObjectURL = URL.createObjectURL(file);
+  $("preview").src = previewObjectURL;
+  $("preview").hidden = false;
+};
+
+async function uploadImage(file) {
+
+  const extensions = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp"
+  };
+
+  const extension = extensions[file.type];
+
+  if (!extension || file.size > 2 * 1024 * 1024) {
+    throw new Error("Invalid image or image exceeds 2 MB.");
+  }
+
+  const path = crypto.randomUUID() + "." + extension;
+
+  const { error } = await db.storage
+    .from(BUCKET)
+    .upload(path, file, {
+      contentType: file.type,
+      upsert: false
+    });
+
+  if (error) throw error;
+
+  const { data } = db.storage
+    .from(BUCKET)
+    .getPublicUrl(path);
+
+  return { path, url: data.publicUrl };
+}
+
+async function removeImage(path) {
+  const { error } = await db.storage
+    .from(BUCKET).remove([path]);
+
+  if (error) {
+    throw new Error(
+      "Image cleanup failed: " + error.message
+    );
+  }
+}
+
+function storagePath(url) {
+  const prefix = SUPABASE_URL +
+    "/storage/v1/object/public/" + BUCKET + "/";
+
+  if (!url || !url.startsWith(prefix)) return null;
+
+  const path = url.slice(prefix.length);
+
+  return /^[a-f0-9-]+\.(jpg|png|webp)$/i.test(path)
+    ? path : null;
+}
+
+$("bannerForm").onsubmit = async function(event) {
+
+  event.preventDefault();
+  if (busy) return;
+
+  setBusy(true);
+
+  let uploaded = null;
+  let saved = false;
+
+  try {
+
+    if (!(await verifyAdmin())) return;
+
+    const file = $("image").files[0];
+    const link = $("link").value.trim();
+
+    const start = $("start").value
+      ? new Date($("start").value).toISOString()
+      : null;
+
+    const end = $("end").value
+      ? new Date($("end").value).toISOString()
+      : null;
+
+    if (start && end && end <= start) {
+      throw new Error("Expiry must be after the start date.");
+    }
+
+    if (link && !safeURL(link)) {
+      throw new Error("Enter a valid HTTP or HTTPS website.");
+    }
+
+    const title = $("title").value.trim();
+
+    if (!title) throw new Error("Enter a banner title.");
+
+    let imageURL = editing ? editing.image_url : null;
+
+    if (!file && !imageURL) {
+      throw new Error("Please select a banner image.");
+    }
+
+    if (file) {
+      uploaded = await uploadImage(file);
+      imageURL = uploaded.url;
+    }
+
+    const record = {
+      title: title,
+      image_url: imageURL,
+      link_url: link || null,
+      start_date: start,
+      end_date: end,
+      display_order: Number($("order").value),
+      active: $("active").checked
+    };
+
+    const previousImage = editing
+      ? editing.image_url : null;
+
+    const query = editing
+      ? db.from("advertising_banners")
+          .update(record).eq("id", editing.id)
+      : db.from("advertising_banners")
+          .insert(record);
+
+    const { error } = await query.select("id").single();
+
+    if (error) throw error;
+
+    saved = true;
+
+    resetForm();
+    message("Banner saved successfully.");
+
+    if (uploaded && previousImage) {
+      const oldPath = storagePath(previousImage);
+
+      if (oldPath) {
+        try {
+          await removeImage(oldPath);
+        } catch (error) {
+          message("Banner saved. " + error.message);
+        }
+      }
+    }
+
+    await loadBanners();
+
+  } catch (error) {
+
+    let details = error.message;
+
+    if (uploaded && !saved) {
+      try {
+        await removeImage(uploaded.path);
+      } catch (cleanupError) {
+        details += "\n" + cleanupError.message;
+      }
+    }
+
+    message((saved ? "Banner saved. " : "Error: ") + details);
+
+  } finally {
+    setBusy(false);
+  }
+};
+
+function editBanner(banner) {
+
+  editing = banner;
+  $("title").value = banner.title;
+  $("link").value = banner.link_url || "";
+  $("start").value = localDate(banner.start_date);
+  $("end").value = localDate(banner.end_date);
+  $("order").value = banner.display_order;
+  $("active").checked = banner.active;
+  $("image").value = "";
+
+  clearPreview();
+
+  const url = safeURL(banner.image_url);
+
+  if (url) {
+    $("preview").src = url;
+    $("preview").hidden = false;
+  }
+
+  $("formHeading").textContent = "Edit Advertising Banner";
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function toggleBanner(banner) {
+
+  if (busy) return;
+  setBusy(true);
+
+  try {
+
+    if (!(await verifyAdmin())) return;
+
+    const { error } = await db
+      .from("advertising_banners")
+      .update({ active: !banner.active })
+      .eq("id", banner.id)
+      .select("id").single();
+
+    if (error) throw error;
+
+    resetForm();
+    message("Banner status updated.");
+    await loadBanners();
+
+  } catch (error) {
+    message(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function deleteBanner(banner) {
+
+  if (busy) return;
+
+  if (!confirm("Permanently delete " + banner.title + "?")) {
+    return;
+  }
+
+  setBusy(true);
+
+  try {
+
+    if (!(await verifyAdmin())) return;
+
+    const { error } = await db
+      .from("advertising_banners")
+      .delete()
+      .eq("id", banner.id)
+      .select("id").single();
+
+    if (error) throw error;
+
+    resetForm();
+    message("Banner deleted successfully.");
+
+    const path = storagePath(banner.image_url);
+
+    if (path) {
+      try {
+        await removeImage(path);
+      } catch (error) {
+        message("Banner deleted. " + error.message);
+      }
+    }
+
+    await loadBanners();
+
+  } catch (error) {
+    message(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function makeButton(text, action, style) {
+  const button = document.createElement("button");
+  button.textContent = text;
+  button.className = style || "";
+  button.onclick = action;
+  return button;
+}
+
+async function loadBanners() {
+
+  const { data, error } = await db
+    .from("advertising_banners")
+    .select("*")
+    .order("display_order", { ascending: true })
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+
+  const list = $("bannerList");
+  list.replaceChildren();
+
+  if (!data.length) {
+    list.textContent = "No advertising banners added yet.";
+    return;
+  }
+
+  data.forEach(banner => {
+
+    const card = document.createElement("div");
+    card.className = "banner";
+
+    const title = document.createElement("h3");
+    title.textContent = banner.title;
+    card.appendChild(title);
+
+    const url = safeURL(banner.image_url);
+
+    if (url) {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = banner.title;
+      card.appendChild(image);
+    }
+
+    const details = document.createElement("p");
+
+    details.textContent =
+      "Status: " + bannerStatus(banner) +
+      " | Display order: " + banner.display_order;
+
+    card.appendChild(details);
+
+    const dates = document.createElement("p");
+
+    dates.textContent =
+      "Starts: " +
+      (banner.start_date
+        ? new Date(banner.start_date).toLocaleString("en-GB")
+        : "Immediately") +
+      " | Expires: " +
+      (banner.end_date
+        ? new Date(banner.end_date).toLocaleString("en-GB")
+        : "No expiry");
+
+    card.appendChild(dates);
+
+    card.appendChild(
+      makeButton("Edit", () => editBanner(banner))
+    );
+
+    card.appendChild(
+      makeButton(
+        banner.active ? "Deactivate" : "Activate",
+        () => toggleBanner(banner),
+        "secondary"
+      )
+    );
+
+    card.appendChild(
+      makeButton(
+        "Delete",
+        () => deleteBanner(banner),
+        "danger"
+      )
+    );
+
+    list.appendChild(card);
+
+  });
+}
+
+initialise();
+
+</script>
+</body>
+</html>
