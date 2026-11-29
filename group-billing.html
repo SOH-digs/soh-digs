@@ -1,0 +1,819 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Group Billing | SOH Digs</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f3f5f2;
+    color: #243329;
+}
+
+header {
+    background: #193e2b;
+    color: white;
+    padding: 25px;
+}
+
+header h1 {
+    margin: 0 0 8px;
+}
+
+header p {
+    margin: 0;
+    color: #d2e4d8;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 24px;
+}
+
+.card {
+    background: white;
+    border: 1px solid #dce4de;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+    box-shadow: 0 2px 6px #00000008;
+}
+
+.card h2 {
+    margin-top: 0;
+}
+
+.button, button {
+    display: inline-block;
+    background: #286342;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 13px 18px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.secondary {
+    background: #52645a;
+}
+
+button:disabled {
+    background: #d9e1db;
+    color: #718077;
+    cursor: not-allowed;
+}
+
+.notice {
+    padding: 16px;
+    background: #e4f2e8;
+    border: 1px solid #b8d9c1;
+    border-radius: 10px;
+    margin: 20px 0;
+}
+
+.error {
+    background: #fce8e6;
+    color: #a21d17;
+    border-color: #eab5b0;
+}
+
+.warning {
+    background: #fff4d8;
+    border: 1px solid #e8d298;
+    border-radius: 10px;
+    padding: 16px;
+    margin: 20px 0;
+}
+
+select {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #cbd5ce;
+    border-radius: 8px;
+    background: white;
+    font-size: 16px;
+    color: #243329;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 20px;
+    margin: 25px 0;
+}
+
+.details strong {
+    display: block;
+    margin-top: 8px;
+}
+
+.muted {
+    color: #65736a;
+    font-size: 14px;
+}
+
+.badge {
+    display: inline-block;
+    padding: 8px 13px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    background: #e8ece9;
+}
+
+.active {
+    background: #d9f2df;
+    color: #22613a;
+}
+
+.overdue {
+    background: #fff0cc;
+    color: #875800;
+}
+
+.cancelled {
+    background: #fbe0de;
+    color: #a21d17;
+}
+
+.plans {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+
+.plan {
+    background: white;
+    border: 1px solid #dce4de;
+    border-radius: 12px;
+    padding: 25px;
+}
+
+.plan.annual {
+    border: 2px solid #286342;
+}
+
+.price {
+    font-size: 38px;
+    font-weight: bold;
+    color: #193e2b;
+    margin: 20px 0;
+}
+
+.price span {
+    font-size: 15px;
+    font-weight: normal;
+    color: #65736a;
+}
+
+.saving {
+    display: inline-block;
+    background: #d9f2df;
+    color: #22613a;
+    border-radius: 20px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.plan ul {
+    padding-left: 20px;
+    line-height: 2;
+}
+
+.plan button {
+    width: 100%;
+    margin-top: 15px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+footer {
+    text-align: center;
+    color: #65736a;
+    font-size: 13px;
+    padding: 25px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 650px) {
+
+    .container {
+        padding: 14px;
+    }
+
+    .plans {
+        grid-template-columns: 1fr;
+    }
+
+    .card {
+        padding: 18px;
+    }
+
+    .actions button {
+        width: 100%;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Group Billing</h1>
+    <p>SOH Digs | Subscription Management</p>
+</header>
+
+<main class="container">
+
+<a href="dashboard.html" class="button secondary">
+    Back to Organiser Dashboard
+</a>
+
+<div id="notice" class="notice" role="status">
+    Verifying group ownership...
+</div>
+
+<section id="billing" hidden>
+
+<div class="warning">
+    <strong>Subscription system coming soon</strong>
+    <p>
+        Online payments are not yet available.
+        No payment is required during development.
+    </p>
+</div>
+
+<div class="card">
+
+    <h2>Your Detecting Group</h2>
+
+    <label for="groupSelect" class="muted">
+        Select a group you own
+    </label>
+
+    <br><br>
+
+    <select id="groupSelect"></select>
+
+</div>
+
+<div class="card">
+
+    <h2 id="groupName">Your Subscription</h2>
+
+    <span id="subscriptionStatus" class="badge">
+        Checking...
+    </span>
+
+    <div class="details">
+
+        <div>
+            <span class="muted">Current Plan</span>
+            <strong id="currentPlan">—</strong>
+        </div>
+
+        <div>
+            <span class="muted">Subscription Cost</span>
+            <strong id="currentCost">—</strong>
+        </div>
+
+        <div>
+            <span class="muted">Current Period Ends</span>
+            <strong id="renewalDate">—</strong>
+        </div>
+
+        <div>
+            <span class="muted">Grace Period Ends</span>
+            <strong id="graceDate">—</strong>
+        </div>
+
+    </div>
+
+    <p id="subscriptionMessage"></p>
+
+    <div id="graceNotice" class="warning" hidden></div>
+
+</div>
+
+<h2>Subscription Plans</h2>
+
+<p class="muted">
+    Choose the subscription that suits your detecting group.
+</p>
+
+<div class="plans">
+
+    <div class="plan">
+
+        <h2>Monthly Membership</h2>
+
+        <div class="price">
+            £5 <span>/ month</span>
+        </div>
+
+        <ul>
+            <li>Unlimited dig listings</li>
+            <li>Group management tools</li>
+            <li>Public and private digs</li>
+            <li>Organiser management</li>
+            <li>Promotional tools</li>
+            <li>Platform support</li>
+        </ul>
+
+        <button disabled>
+            Monthly Subscription – Coming Soon
+        </button>
+
+    </div>
+
+    <div class="plan annual">
+
+        <span class="saving">Save £10 per year</span>
+
+        <h2>Annual Membership</h2>
+
+        <div class="price">
+            £50 <span>/ year</span>
+        </div>
+
+        <ul>
+            <li>Unlimited dig listings</li>
+            <li>Group management tools</li>
+            <li>Public and private digs</li>
+            <li>Organiser management</li>
+            <li>Promotional tools</li>
+            <li>Platform support</li>
+        </ul>
+
+        <button disabled>
+            Annual Subscription – Coming Soon
+        </button>
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Manage Your Subscription</h2>
+
+    <p>
+        Manage your payment details, change your plan
+        or cancel your subscription.
+    </p>
+
+    <p class="muted">
+        Monthly and annual plan changes will take
+        effect at your next renewal.
+    </p>
+
+    <div class="actions">
+
+        <button disabled>Manage Payment Method</button>
+
+        <button disabled>Change Subscription Plan</button>
+
+        <button disabled>Cancel Subscription</button>
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Invoices and Receipts</h2>
+
+    <p>
+        View and download your subscription invoices
+        and payment receipts.
+    </p>
+
+    <button disabled>View Billing History</button>
+
+    <p class="muted">
+        Available once secure payment processing
+        has been connected.
+    </p>
+
+</div>
+
+<div class="card">
+
+    <h2>Supporting Signals of Hope</h2>
+
+    <p>
+        Your SOH Digs subscription helps maintain
+        and develop the platform while supporting
+        the wider work of Signals of Hope Detecting.
+    </p>
+
+    <p>
+        Signals of Hope provides free metal-detecting
+        sessions to support mental wellbeing,
+        companionship and social connection.
+    </p>
+
+    <p class="muted">
+        Subscription payments are platform fees,
+        not charitable donations.
+    </p>
+
+    <a href="https://www.signalsofhope.co.uk"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="button">
+        Visit Signals of Hope
+    </a>
+
+</div>
+
+</section>
+
+</main>
+
+<footer>
+    SOH Digs | Signals of Hope Detecting
+    <br>
+    Secure Group Owner Billing
+</footer>
+
+<script>
+
+const db = window.supabase.createClient(
+    "https://vibhttgthmsxxsbgdbqk.supabase.co",
+    "sb_publishable_9mD8kTnLgA7wONUzfVisJQ_SuRFsjPK"
+);
+
+const $ = id => document.getElementById(id);
+
+let ownedGroups = [];
+let requestNumber = 0;
+
+function showNotice(message, error = false) {
+
+    $("notice").textContent = message;
+
+    $("notice").className =
+        error ? "notice error" : "notice";
+}
+
+function formatDate(value) {
+
+    if (!value) return "Not applicable";
+
+    return new Date(value).toLocaleDateString(
+        "en-GB",
+        {
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        }
+    );
+}
+
+function setStatus(label, style = "") {
+
+    $("subscriptionStatus").textContent = label;
+
+    $("subscriptionStatus").className =
+        "badge " + style;
+}
+
+function renderSubscription(s) {
+
+    $("graceNotice").hidden = true;
+
+    $("currentPlan").textContent = "Not assigned";
+    $("currentCost").textContent = "—";
+    $("renewalDate").textContent = "Not applicable";
+    $("graceDate").textContent = "Not applicable";
+
+    if (!s) {
+
+        setStatus("No subscription");
+
+        $("subscriptionMessage").textContent =
+            "Your group does not currently have a subscription. " +
+            "Paid subscriptions are not yet available.";
+
+        return;
+    }
+
+    const plans = {
+        monthly: "Monthly",
+        annual: "Annual",
+        complimentary: "Complimentary"
+    };
+
+    const costs = {
+        monthly: "£5 per month",
+        annual: "£50 per year",
+        complimentary: "Free"
+    };
+
+    $("currentPlan").textContent =
+        plans[s.plan] || "Unknown";
+
+    $("currentCost").textContent =
+        costs[s.plan] || "—";
+
+    $("renewalDate").textContent =
+        formatDate(s.current_period_end);
+
+    $("graceDate").textContent =
+        formatDate(s.grace_period_end);
+
+    const now = Date.now();
+
+    const expiry = s.current_period_end
+        ? new Date(s.current_period_end).getTime()
+        : 0;
+
+    const grace = s.grace_period_end
+        ? new Date(s.grace_period_end).getTime()
+        : 0;
+
+    if (s.status === "cancelled") {
+
+        setStatus("Cancelled", "cancelled");
+
+        $("subscriptionMessage").textContent =
+            "Your subscription has been cancelled.";
+
+        return;
+    }
+
+    if (s.status === "inactive") {
+
+        setStatus("Inactive");
+
+        $("subscriptionMessage").textContent =
+            "Your subscription is currently inactive.";
+
+        return;
+    }
+
+    if (
+        s.plan === "complimentary" &&
+        s.status === "active"
+    ) {
+
+        setStatus("Complimentary – Active", "active");
+
+        $("subscriptionMessage").textContent =
+            "Your group has been granted complimentary " +
+            "access by the SOH Digs administration team. " +
+            "No subscription payment is required.";
+
+        return;
+    }
+
+    if (
+        s.plan !== "complimentary" &&
+        expiry &&
+        now >= expiry &&
+        grace &&
+        now < grace
+    ) {
+
+        const daysRemaining = Math.ceil(
+            (grace - now) / 86400000
+        );
+
+        setStatus("Grace Period", "overdue");
+
+        $("subscriptionMessage").textContent =
+            "Your subscription period has ended.";
+
+        $("graceNotice").hidden = false;
+
+        $("graceNotice").textContent =
+            "Grace period remaining: " +
+            daysRemaining +
+            (daysRemaining === 1 ? " day." : " days.");
+
+        return;
+    }
+
+    if (expiry && now >= expiry) {
+
+        setStatus("Expired", "cancelled");
+
+        $("subscriptionMessage").textContent =
+            "Your subscription period has expired.";
+
+        return;
+    }
+
+    if (s.status === "past_due") {
+
+        setStatus("Payment Overdue", "overdue");
+
+        $("subscriptionMessage").textContent =
+            "Your subscription payment is overdue.";
+
+        return;
+    }
+
+    if (
+        s.status === "active" &&
+        s.plan !== "complimentary" &&
+        expiry > now
+    ) {
+
+        setStatus("Active", "active");
+
+        $("subscriptionMessage").textContent =
+            "Your subscription is currently active.";
+
+        return;
+    }
+
+    setStatus("Inactive");
+
+    $("subscriptionMessage").textContent =
+        "Your subscription is not currently active.";
+}
+
+async function loadSubscription() {
+
+    const currentRequest = ++requestNumber;
+
+    const groupId = $("groupSelect").value;
+
+    const group = ownedGroups.find(
+        g => g.id === groupId
+    );
+
+    if (!group) return;
+
+    $("groupName").textContent =
+        group.name + " – Subscription";
+
+    setStatus("Loading...");
+
+    $("currentPlan").textContent = "—";
+    $("currentCost").textContent = "—";
+    $("renewalDate").textContent = "—";
+    $("graceDate").textContent = "—";
+    $("subscriptionMessage").textContent = "";
+    $("graceNotice").hidden = true;
+
+    const { data, error } = await db
+        .from("group_subscriptions")
+        .select(
+            "plan,status,current_period_end,grace_period_end"
+        )
+        .eq("group_id", groupId)
+        .maybeSingle();
+
+    if (currentRequest !== requestNumber) return;
+
+    if (error) throw error;
+
+    renderSubscription(data);
+
+    showNotice(
+        "Group ownership verified. Billing information ready."
+    );
+}
+
+async function initialise() {
+
+    try {
+
+        const { data, error } = await db.auth.getUser();
+
+        if (error || !data.user) {
+
+            throw new Error(
+                "Please sign in to your group owner account."
+            );
+        }
+
+        const memberships = await db
+            .from("group_organisers")
+            .select("group_id")
+            .eq("user_id", data.user.id)
+            .eq("role", "owner");
+
+        if (memberships.error) {
+            throw memberships.error;
+        }
+
+        if (!memberships.data.length) {
+
+            throw new Error(
+                "Access denied. Group owner account required."
+            );
+        }
+
+        const groupIds = [
+            ...new Set(
+                memberships.data.map(m => m.group_id)
+            )
+        ];
+
+        const result = await db
+            .from("detecting_groups")
+            .select("id,name")
+            .in("id", groupIds)
+            .order("name");
+
+        if (result.error) throw result.error;
+
+        ownedGroups = result.data;
+
+        if (!ownedGroups.length) {
+
+            throw new Error(
+                "No accessible groups found. " +
+                "Please contact SOH Digs support."
+            );
+        }
+
+        $("groupSelect").replaceChildren();
+
+        ownedGroups.forEach(group => {
+
+            const option = document.createElement("option");
+
+            option.value = group.id;
+            option.textContent = group.name;
+
+            $("groupSelect").appendChild(option);
+        });
+
+        await loadSubscription();
+
+        $("billing").hidden = false;
+
+    } catch (error) {
+
+        $("billing").hidden = true;
+
+        showNotice(error.message, true);
+    }
+}
+
+$("groupSelect").addEventListener(
+    "change",
+    async () => {
+
+        try {
+
+            await loadSubscription();
+
+        } catch (error) {
+
+            setStatus("Unable to load");
+
+            showNotice(error.message, true);
+        }
+    }
+);
+
+db.auth.onAuthStateChange(event => {
+
+    if (event === "SIGNED_OUT") {
+
+        requestNumber++;
+
+        ownedGroups = [];
+
+        $("billing").hidden = true;
+
+        showNotice("You have been signed out.", true);
+    }
+});
+
+initialise();
+
+</script>
+
+</body>
+</html>
