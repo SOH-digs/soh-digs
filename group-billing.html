@@ -260,10 +260,10 @@ footer {
 <section id="billing" hidden>
 
 <div class="warning">
-    <strong>Subscription system coming soon</strong>
+    <strong>Stripe sandbox testing</strong>
     <p>
-        Online payments are not yet available.
-        No payment is required during development.
+        Test checkout is available to eligible group owners. Use Stripe test card details only.
+        No real payments will be taken. Subscription activation is not yet connected.
     </p>
 </div>
 
@@ -325,6 +325,7 @@ footer {
     Choose the subscription that suits your detecting group.
 </p>
 
+<div id="checkoutNotice" class="notice" role="status" hidden></div>
 <div class="plans">
 
     <div class="plan">
@@ -344,8 +345,8 @@ footer {
             <li>Platform support</li>
         </ul>
 
-        <button disabled>
-            Monthly Subscription – Coming Soon
+        <button id="monthlyCheckout" disabled>
+            Test Monthly Checkout
         </button>
 
     </div>
@@ -369,8 +370,8 @@ footer {
             <li>Platform support</li>
         </ul>
 
-        <button disabled>
-            Annual Subscription – Coming Soon
+        <button id="annualCheckout" disabled>
+            Test Annual Checkout
         </button>
 
     </div>
@@ -472,6 +473,55 @@ const $ = id => document.getElementById(id);
 
 let ownedGroups = [];
 let requestNumber = 0;
+let checkoutBusy = false;
+let checkoutEligible = false;
+
+function updateCheckoutButtons() {
+    for (const plan of ["monthly", "annual"]) {
+        $(plan + "Checkout").disabled = checkoutBusy || !checkoutEligible;
+    }
+    $("groupSelect").disabled = checkoutBusy;
+}
+
+function checkoutNotice(message, error = false) {
+    const el = $("checkoutNotice");
+    el.hidden = false;
+    el.textContent = message;
+    el.className = error ? "notice error" : "notice";
+}
+
+async function startCheckout(plan) {
+    if (checkoutBusy || !checkoutEligible) return;
+    checkoutBusy = true;
+    updateCheckoutButtons();
+    checkoutNotice("Opening secure Stripe test checkout...");
+    try {
+        const { data: auth, error: authError } = await db.auth.getSession();
+        if (authError || !auth.session) throw new Error("Please sign in again.");
+        const { data, error } = await db.functions.invoke("create-checkout-session", {
+            body: { group_id: $("groupSelect").value, plan },
+            headers: { Authorization: "Bearer " + auth.session.access_token }
+        });
+        if (error) {
+            let message = "Unable to open checkout. Please contact support.";
+            if (error.context instanceof Response) {
+                try { const body = await error.context.json(); if (typeof body.error === "string") message = body.error; } catch {}
+            }
+            throw new Error(message);
+        }
+        const url = new URL(data?.url || "");
+        if (url.origin !== "https://checkout.stripe.com") throw new Error("Unexpected checkout address.");
+        window.location.assign(url.href);
+    } catch (error) {
+        checkoutNotice(error.message, true);
+        checkoutBusy = false;
+        updateCheckoutButtons();
+    }
+}
+
+$("monthlyCheckout").addEventListener("click", () => startCheckout("monthly"));
+$("annualCheckout").addEventListener("click", () => startCheckout("annual"));
+
 
 function showNotice(message, error = false) {
 
@@ -518,7 +568,7 @@ function renderSubscription(s) {
 
         $("subscriptionMessage").textContent =
             "Your group does not currently have a subscription. " +
-            "Paid subscriptions are not yet available.";
+            "Sandbox checkout is available for testing.";
 
         return;
     }
@@ -662,6 +712,8 @@ function renderSubscription(s) {
 async function loadSubscription() {
 
     const currentRequest = ++requestNumber;
+    checkoutEligible = false;
+    updateCheckoutButtons();
 
     const groupId = $("groupSelect").value;
 
@@ -696,6 +748,9 @@ async function loadSubscription() {
     if (error) throw error;
 
     renderSubscription(data);
+    checkoutEligible = group.is_approved === true && group.is_suspended === false &&
+        (!data || ["inactive", "cancelled"].includes(data.status));
+    updateCheckoutButtons();
 
     showNotice(
         "Group ownership verified. Billing information ready."
@@ -740,7 +795,7 @@ async function initialise() {
 
         const result = await db
             .from("detecting_groups")
-            .select("id,name")
+            .select("id,name,is_approved,is_suspended")
             .in("id", groupIds)
             .order("name");
 
@@ -804,6 +859,8 @@ db.auth.onAuthStateChange(event => {
         requestNumber++;
 
         ownedGroups = [];
+        checkoutEligible = false;
+        updateCheckoutButtons();
 
         $("billing").hidden = true;
 
@@ -811,6 +868,12 @@ db.auth.onAuthStateChange(event => {
     }
 });
 
+const checkoutResult = new URLSearchParams(location.search).get("checkout");
+if (checkoutResult === "success") {
+    checkoutNotice("Returned from Stripe test checkout. Payment and subscription activation have not been verified.");
+} else if (checkoutResult === "cancelled") {
+    checkoutNotice("Checkout cancelled. A pending checkout may still exist until it is resolved or expires.");
+}
 initialise();
 
 </script>
